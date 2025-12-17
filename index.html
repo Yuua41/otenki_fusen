@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <title>お天気リトマス付箋</title>
+    <link rel="stylesheet" href="css/litmusfusen.css" />
+  </head>
+
+  <body>
+    <header>
+      <p id="geo_status" style="font-size: 0.8em; color: #666">
+        位置情報を確認中...
+      </p>
+    </header>
+
+    <form id="main_form">
+      <fieldset>
+        <legend>付箋を貼る</legend>
+        <button type="button" id="toggle_form">表示切替</button>
+        <div id="form_content">
+          <p>名前</p>
+          <input type="text" id="name" />
+          <p>内容</p>
+          <textarea id="text"></textarea>
+
+          <div class="sendbox">
+            <div id="send">付箋を貼る</div>
+            <div id="delete_all">全消し</div>
+            <span
+              id="loading_text"
+              style="font-size: 0.7em; color: #007bff"
+            ></span>
+          </div>
+        </div>
+      </fieldset>
+    </form>
+
+    <div id="fusenarea" class="area"></div>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+      import {
+        getFirestore,
+        collection,
+        addDoc,
+        serverTimestamp,
+        query,
+        orderBy,
+        onSnapshot,
+        deleteDoc,
+        doc,
+        getDocs,
+      } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+      // Firebase設定
+      const firebaseConfig = {
+        //アップ時にAPIキーを削除
+        apiKey: "",
+        authDomain: "api-app-fusen-1215.firebaseapp.com",
+        projectId: "api-app-fusen-1215",
+        storageBucket: "api-app-fusen-1215.firebasestorage.app",
+        messagingSenderId: "929482854420",
+        appId: "1:929482854420:web:b8a4c34e84a7d326f05701",
+      };
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
+      // APIキーを空""にするとランダム，アップ時に削除。URLに貼り付け用
+      const API_KEY = "";
+      let currentLat = null;
+      let currentLng = null;
+      // なんか日時の表示をいい感じにするところ
+      function convertTimestampToDatetime(timestamp) {
+        const _d = timestamp ? new Date(timestamp * 1000) : new Date();
+        const Y = _d.getFullYear();
+        const m = (_d.getMonth() + 1).toString().padStart(2, "0");
+        const d = _d.getDate().toString().padStart(2, "0");
+        const H = _d.getHours().toString().padStart(2, "0");
+        const i = _d.getMinutes().toString().padStart(2, "0");
+        const s = _d.getSeconds().toString().padStart(2, "0");
+        return `${Y}/${m}/${d} ${H}:${i}:${s}`;
+      }
+      // エスケープ
+      function escapeHTML(str) {
+        if (typeof str !== "string") return str;
+        return str.replace(/[&<>"']/g, (match) => {
+          const escape = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          };
+          return escape[match];
+        });
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          currentLat = pos.coords.latitude;
+          currentLng = pos.coords.longitude;
+          $("#geo_status").text("位置情報取得完了：今の天気が反映されます");
+        },
+        (err) => {
+          $("#geo_status").text(
+            "位置情報が取得できません：ランダムな天気になります"
+          );
+        }
+      );
+      // 色味の調整
+      function getRGB(weatherMain) {
+        switch (weatherMain) {
+          case "Clear":
+            return "255, 193, 7";
+          case "Clouds":
+            return "180, 190, 200";
+          case "Rain":
+            return "0, 0, 255";
+          case "Drizzle":
+            return "0, 123, 255";
+          case "Snow":
+            return "255, 255, 255";
+          case "Thunderstorm":
+            return "102, 16, 242";
+          default:
+            return "40, 167, 69";
+        }
+      }
+      // 透明度の調整
+      function getAlpha(temp) {
+        let a = (temp / 35) * 0.8 + 0.2;
+        return Math.min(Math.max(a, 0.2), 1.0);
+      }
+
+      $("#send").on("click", async function () {
+        const name = $("#name").val();
+        const text = $("#text").val();
+        if (!name || !text) return alert("入力してください");
+
+        $("#loading_text").text("取得中...");
+
+        let wMain, wTemp, wDesc;
+
+        try {
+          if (API_KEY && currentLat && currentLng) {
+            // APIキーはURL直接でなく別の場所に貼って貼り付けた方が安全
+            const url = `https://api.openweathermap.org/data/2.5/weather?lat=${currentLat}&lon=${currentLng}&appid=${API_KEY}&units=metric&lang=ja`;
+            const res = await axios.get(url);
+            wMain = res.data.weather[0].main;
+            wTemp = res.data.main.temp;
+            wDesc = `${res.data.weather[0].description} ${wTemp}°C`;
+          } else {
+            const list = ["Clear", "Clouds", "Rain", "Snow"];
+            wMain = list[Math.floor(Math.random() * list.length)];
+            wTemp = Math.floor(Math.random() * 50 - 15);
+            wDesc = `(ランダム)${wMain} ${wTemp}°C`;
+          }
+          // ランダムのところ
+
+          const bgColor = `rgba(${getRGB(wMain)}, ${getAlpha(wTemp)})`;
+
+          await addDoc(collection(db, "chat"), {
+            name: name,
+            text: text,
+            time: serverTimestamp(),
+            back_color: bgColor,
+            weather_info: wDesc,
+          });
+
+          $("#text").val("");
+        } catch (e) {
+          console.error(e);
+        } finally {
+          $("#loading_text").text("");
+        }
+      });
+
+      onSnapshot(
+        query(collection(db, "chat"), orderBy("time", "desc")),
+        (snapshot) => {
+          const htmls = snapshot.docs.map((doc) => {
+            const d = doc.data();
+            const dateStr = d.time
+              ? convertTimestampToDatetime(d.time.seconds)
+              : "---";
+
+            return `
+            <div class="fusen" id="${doc.id}" style="background-color: ${
+              d.back_color
+            };">
+              <div><span class="weather-tag">${
+                d.weather_info || "---"
+              }</span> ・${dateStr}</div>
+              <div><p>name: ${escapeHTML(d.name)}</p></div>
+              <div class="text-display"><p style="white-space: pre-wrap;">${escapeHTML(
+                d.text
+              )}</p></div>
+              <div class="delete-holder">
+                <button class="delete-btn" data-id="${doc.id}">削除</button>
+              </div>
+            </div>
+          `;
+          });
+          $("#fusenarea").html(htmls.join(""));
+        }
+      );
+      // 1件削除
+      $("#toggle_form").on("click", () => $("#form_content").slideToggle());
+      $("#fusenarea").on("click", ".delete-btn", function (e) {
+        e.stopPropagation();
+        if (confirm("この付箋を削除しますか？"))
+          deleteDoc(doc(db, "chat", $(this).data("id")));
+      });
+      // 全消し
+      $("#delete_all").on("click", async () => {
+        if (confirm("すべて削除しますか？")) {
+          const snap = await getDocs(collection(db, "chat"));
+          snap.forEach((d) => deleteDoc(doc(db, "chat", d.id)));
+        }
+      });
+    </script>
+  </body>
+</html>

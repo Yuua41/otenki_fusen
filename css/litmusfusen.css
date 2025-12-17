@@ -1,0 +1,96 @@
+body {
+    margin: 0; padding: 0;
+    font-family: sans-serif;
+    background-color: #f4f4f4;
+    color: #333; line-height: 1.6;
+}
+
+header {
+    background-color: #fff;
+    border-bottom: 2px solid #ccc;
+    text-align: center;
+    padding: 5px 0;
+    margin-bottom: 10px;
+}
+
+form { margin: 20px auto;
+    max-width: 900px; 
+}
+
+fieldset {
+    background-color: #ffffff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 20px;
+}
+
+input[type="text"], textarea {
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 15px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+
+textarea {
+    height: 100px;
+    resize: vertical;
+}
+
+#send, #delete_all {
+    color: #fff;
+    font-size: 18px;
+    font-weight: bold;
+    padding: 10px 30px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    display: inline-block;
+}
+
+#send { background: #404040; }
+#delete_all { background-color: #dc3545; margin-left: 10px; }
+#send:hover, #delete_all:hover { transform: scale(1.05); opacity: 0.8; }
+
+.area {
+    padding: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    justify-content: center;
+}
+
+.fusen {
+    position: relative;
+    width: 250px;
+    min-height: 300px;
+    padding: 15px;
+    box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.2);
+    border-radius: 4px;
+    transition: transform 0.2s;
+}
+
+.fusen:hover { transform: translateY(-2px);
+    box-shadow: 4px 4px 8px rgba(0, 0, 0, 0.3);
+ }
+
+.fusen div:nth-child(1) { font-size: 11px; color: #666; margin-bottom: 5px; } /* 日時・天気 */
+.fusen div:nth-child(2) p { font-weight: bold; margin: 0; } /* 名前 */
+.fusen div:nth-child(3) p { white-space: pre-wrap; font-size: 14px; margin-top: 10px; } /* 本文 */
+
+.delete-holder { 
+    position: absolute;
+    bottom: 10px;
+    right: 10px; 
+}
+
+.delete-btn {
+    background-color: #404040;
+    color: white; border: none;
+    padding: 4px 10px;
+    font-size: 10px;
+    cursor: pointer;
+    border-radius: 3px;
+}
